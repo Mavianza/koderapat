@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kompresi teks UTF-8 dengan Huffman kanonik. Lihat biaya setiap bagian arsip, lalu pulihkan teks dari berkas KRP.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>KodeRapat · Laboratorium Huffman</title>
+  <link rel="icon" href="data:,">
+  <!-- CSS -->
+</head>
+<body>
+  <header class="shell top"><strong>KodeRapat</strong><span>Huffman kanonik · UTF-8</span></header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Kompresi teks, bit demi bit.</h1>
+      <p>Lihat pengaruh frekuensi byte pada kode Huffman. Unduh arsipnya, lalu buka kembali untuk memulihkan teks.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="editor" aria-labelledby="editor-title">
+        <div class="split editor-head">
+          <h2 id="editor-title">Teks asal</h2>
+          <button id="example" type="button" class="secondary">Coba Contoh</button>
+        </div>
+        <label class="sr" for="source">Teks UTF-8 untuk dikompresi</label>
+        <textarea id="source" placeholder="Tempel atau ketik teks yang ingin kamu kompresi." spellcheck="false" aria-describedby="input-help"></textarea>
+        <div class="split editor-actions">
+          <span id="input-help"><span id="input-size">0 byte</span> / 256 KiB</span>
+          <button id="compress" class="primary" type="button" disabled>Kompresi teks</button>
+        </div>
+
+        <div class="restore">
+          <h2>Buka arsip</h2>
+          <p>Pulihkan teks dari berkas <code>.krp</code> yang dibuat di sini.</p>
+          <div class="file-pick">
+            <label for="archive" id="archive-label" class="secondary">Pilih arsip .krp</label>
+            <input id="archive" class="sr" type="file" accept=".krp,application/octet-stream">
+          </div>
+        </div>
+        <p class="notice" id="notice" role="status" aria-live="polite">Mulai dengan contoh atau masukkan teks sendiri.</p>
+      </section>
+
+      <section class="analysis" aria-labelledby="analysis-title">
+        <div class="split analysis-head">
+          <h2 id="analysis-title">Rincian kompresi</h2>
+          <span id="result-state"></span>
+        </div>
+        <div id="empty" class="empty">
+          <p class="empty-title">Seberapa rapat teksmu?</p>
+          <p>Jalankan kompresi untuk membandingkan ukuran teks asli dengan payload dan metadata di dalam arsip.</p>
+        </div>
+        <div id="result" hidden>
+          <div class="compare">
+            <div class="split"><span>Teks asli</span><strong id="original-size"></strong></div>
+            <div class="track"><meter id="original-bar" min="0" max="100" value="100" aria-label="Ukuran teks asli relatif"></meter></div>
+            <div class="split"><span>Arsip KRP</span><strong id="archive-size"></strong></div>
+            <div class="archive-track" aria-hidden="true"><div id="stack"><span id="metadata-band"></span><span id="payload-band"></span></div></div>
+            <div class="split chart-caption"><span id="meta-size"></span><span id="payload-size"></span></div>
+            <p id="delta"></p>
+          </div>
+          <div class="split table-head">
+            <h3>Kode per byte</h3>
+            <label for="order" class="sr">Urutkan kode per byte</label>
+            <select id="order"><option value="frequency">Frekuensi</option><option value="length">Panjang kode</option></select>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Tabel kode Huffman">
+            <table>
+              <thead><tr><th scope="col">Byte</th><th scope="col">Muncul</th><th scope="col">Kode</th><th scope="col">Bit/kode</th></tr></thead>
+              <tbody id="symbols"></tbody>
+            </table>
+          </div>
+          <div class="exports">
+            <button id="save-archive" class="primary" type="button">Unduh arsip .krp</button>
+            <button id="save-text" class="secondary" type="button">Unduh teks .txt</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <details class="shell-notes">
+      <summary>Bagaimana membaca hasil?</summary>
+      <p>Huffman menghitung kemunculan setiap byte. Kode untuk byte yang lebih sering muncul biasanya lebih pendek. Satu huruf Unicode dapat terdiri dari beberapa byte.</p>
+      <p>Bandingkan ukuran arsip penuh. Header menyimpan panjang, CRC32, serta tabel panjang kode, sehingga teks pendek bisa membesar. CRC32 mendeteksi kerusakan umum dan tidak memverifikasi identitas pengirim.</p>
+    </details>
+  </main>
+  <!-- JS -->
+</body>
+</html>

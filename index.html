@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kompresi teks UTF-8 dengan Huffman kanonik. Lihat biaya setiap bagian arsip, lalu pulihkan teks dari berkas KRP.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>KodeRapat · Laboratorium Huffman</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: light;
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  --bg: #f7f4ed;
+  --paper: #fffdf8;
+  --ink: #282537;
+  --secondary: #565166;
+  --line: #d6cfdd;
+  --accent: #4d2e79;
+  --accent-ink: #fff;
+  --accent-soft: #eee5f8;
+  --accent-light: #d4bce9;
+  --error: #833327;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p { margin: 0; }
+.shell { width: min(calc(100% - 58px), 1160px); margin-inline: auto; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 58px; border-bottom: 1px solid var(--line); }
+.top strong { font-size: 22px; letter-spacing: -.04em; }
+.top span { color: var(--secondary); font-size: 13px; text-align: right; }
+.intro { padding-block: 19px 20px; }
+h1 { font: 700 clamp(35px, 4.7vw, 56px)/1.05 Georgia, serif; letter-spacing: -.052em; }
+.intro p { margin-top: 8px; color: var(--secondary); }
+h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.025em; }
+h3 { font-size: 15px; }
+.workspace { display: grid; grid-template-columns: minmax(285px, .93fr) minmax(0, 1.22fr); gap: 15px; align-items: start; }
+.editor, .analysis { min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.split { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 7px; }
+.editor-head, .analysis-head { margin-bottom: 10px; }
+textarea, select, button { font: inherit; color: inherit; }
+textarea { width: 100%; min-height: 173px; resize: vertical; display: block; border: 1px solid #9e95a9; border-radius: 5px; background: #fffeff; padding: 11px; font: 14px/1.55 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+textarea::placeholder { color: #635b70; }
+.editor-actions { margin-top: 8px; }
+#input-help, #result-state { color: var(--secondary); font-size: 12px; }
+button, .secondary, select { border: 1px solid #a399af; border-radius: 5px; min-height: 37px; padding: 6px 11px; font-size: 13px; }
+button, .secondary { font-weight: 720; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.secondary, select { background: #fffdf8; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.secondary:hover, select:hover { background: var(--accent-soft); border-color: var(--accent); }
+.primary:hover:not(:disabled) { background: #3b1e65; }
+button:disabled, input:disabled, select:disabled { opacity: .56; cursor: not-allowed; }
+:focus-visible, .file-pick:focus-within label { outline: 3px solid #7855a4; outline-offset: 2px; }
+.restore { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.restore p { margin: 3px 0 7px; color: var(--secondary); font-size: 13px; }
+.file-pick { display: inline-flex; }
+.file-pick label[data-busy="yes"] { cursor: not-allowed; opacity: .56; }
+.notice { margin-top: 12px; padding: 8px 10px; border-inline-start: 3px solid #a38abf; background: #f4eef8; font-size: 13px; overflow-wrap: anywhere; }
+.notice[data-kind="error"] { background: #f9eae5; color: var(--error); border-color: var(--error); }
+.notice[data-kind="ok"] { background: #e9eee3; color: #3c5432; border-color: #537047; }
+.empty { display: grid; place-content: center; min-height: 245px; background: #f5effa; border: 1px dashed #ab96c1; border-radius: 5px; padding: 24px; text-align: center; }
+.empty-title { font: 700 28px/1.14 Georgia, serif; color: var(--accent); margin-bottom: 8px; }
+.empty p:last-child { max-width: 39ch; color: var(--secondary); }
+.compare { padding: 10px 12px; border: 1px solid #d8c9e5; background: #f8f3fb; border-radius: 5px; }
+.compare .split { font-size: 13px; }
+.track, .archive-track { width: 100%; height: 9px; margin: 4px 0 7px; background: #e7dfeb; border-radius: 4px; overflow: hidden; }
+meter { display: block; width: 100%; height: 9px; appearance: none; }
+meter::-webkit-meter-bar { border: 0; background: #e7dfeb; }
+meter::-webkit-meter-optimum-value { background: #776a87; }
+meter::-moz-meter-bar { background: #776a87; }
+#stack { display: flex; height: 100%; transition: width .17s ease-out; }
+#metadata-band { background: #8b67aa; }
+#payload-band { background: var(--accent); }
+.chart-caption span { color: var(--secondary); font-size: 12px; }
+#meta-size::before, #payload-size::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 5px; background: #8b67aa; }
+#payload-size::before { background: var(--accent); }
+#delta { margin-top: 5px; font-size: 13px; font-weight: 680; }
+.table-head { margin: 11px 0 5px; }
+.table-head select { min-height: 33px; padding: 4px 7px; }
+.table-scroll { max-height: 164px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+th, td { padding: 5px 7px; vertical-align: top; }
+thead th { position: sticky; top: 0; background: #eee7f4; }
+tbody tr + tr { border-top: 1px solid var(--line); }
+td:nth-child(3) { overflow-wrap: anywhere; max-width: 28ch; }
+td code { color: #453063; }
+.exports { margin-top: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
+.shell-notes { margin: 11px 0 20px; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 13px; }
+.shell-notes summary { cursor: pointer; font-weight: 700; width: fit-content; }
+.shell-notes p { max-width: 85ch; color: var(--secondary); margin-top: 5px; }
+.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+@media (max-width: 750px) {
+  .shell { width: calc(100% - 28px); }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .shell { width: calc(100% - 20px); }
+  .editor, .analysis { padding: 11px; }
+  button, .secondary { min-height: 44px; }
+  th, td { padding-inline: 4px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stack { transition: none; }
+}
+</style>
+</head>
+<body>
+  <header class="shell top"><strong>KodeRapat</strong><span>Huffman kanonik · UTF-8</span></header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Kompresi teks, bit demi bit.</h1>
+      <p>Lihat pengaruh frekuensi byte pada kode Huffman. Unduh arsipnya, lalu buka kembali untuk memulihkan teks.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="editor" aria-labelledby="editor-title">
+        <div class="split editor-head">
+          <h2 id="editor-title">Teks asal</h2>
+          <button id="example" type="button" class="secondary">Coba Contoh</button>
+        </div>
+        <label class="sr" for="source">Teks UTF-8 untuk dikompresi</label>
+        <textarea id="source" placeholder="Tempel atau ketik teks yang ingin kamu kompresi." spellcheck="false" aria-describedby="input-help"></textarea>
+        <div class="split editor-actions">
+          <span id="input-help"><span id="input-size">0 byte</span> / 256 KiB</span>
+          <button id="compress" class="primary" type="button" disabled>Kompresi teks</button>
+        </div>
+
+        <div class="restore">
+          <h2>Buka arsip</h2>
+          <p>Pulihkan teks dari berkas <code>.krp</code> yang dibuat di sini.</p>
+          <div class="file-pick">
+            <label for="archive" id="archive-label" class="secondary">Pilih arsip .krp</label>
+            <input id="archive" class="sr" type="file" accept=".krp,application/octet-stream">
+          </div>
+        </div>
+        <p class="notice" id="notice" role="status" aria-live="polite">Mulai dengan contoh atau masukkan teks sendiri.</p>
+      </section>
+
+      <section class="analysis" aria-labelledby="analysis-title">
+        <div class="split analysis-head">
+          <h2 id="analysis-title">Rincian kompresi</h2>
+          <span id="result-state"></span>
+        </div>
+        <div id="empty" class="empty">
+          <p class="empty-title">Seberapa rapat teksmu?</p>
+          <p>Jalankan kompresi untuk membandingkan ukuran teks asli dengan payload dan metadata di dalam arsip.</p>
+        </div>
+        <div id="result" hidden>
+          <div class="compare">
+            <div class="split"><span>Teks asli</span><strong id="original-size"></strong></div>
+            <div class="track"><meter id="original-bar" min="0" max="100" value="100" aria-label="Ukuran teks asli relatif"></meter></div>
+            <div class="split"><span>Arsip KRP</span><strong id="archive-size"></strong></div>
+            <div class="archive-track" aria-hidden="true"><div id="stack"><span id="metadata-band"></span><span id="payload-band"></span></div></div>
+            <div class="split chart-caption"><span id="meta-size"></span><span id="payload-size"></span></div>
+            <p id="delta"></p>
+          </div>
+          <div class="split table-head">
+            <h3>Kode per byte</h3>
+            <label for="order" class="sr">Urutkan kode per byte</label>
+            <select id="order"><option value="frequency">Frekuensi</option><option value="length">Panjang kode</option></select>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Tabel kode Huffman">
+            <table>
+              <thead><tr><th scope="col">Byte</th><th scope="col">Muncul</th><th scope="col">Kode</th><th scope="col">Bit/kode</th></tr></thead>
+              <tbody id="symbols"></tbody>
+            </table>
+          </div>
+          <div class="exports">
+            <button id="save-archive" class="primary" type="button">Unduh arsip .krp</button>
+            <button id="save-text" class="secondary" type="button">Unduh teks .txt</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <details class="shell-notes">
+      <summary>Bagaimana membaca hasil?</summary>
+      <p>Huffman menghitung kemunculan setiap byte. Kode untuk byte yang lebih sering muncul biasanya lebih pendek. Satu huruf Unicode dapat terdiri dari beberapa byte.</p>
+      <p>Bandingkan ukuran arsip penuh. Header menyimpan panjang, CRC32, serta tabel panjang kode, sehingga teks pendek bisa membesar. CRC32 mendeteksi kerusakan umum dan tidak memverifikasi identitas pengirim.</p>
+    </details>
+  </main>
+  <script type="module">
+const MAX_INPUT = 256 * 1024;
+const MAX_ARCHIVE = MAX_INPUT + 530;
+const FIXED_HEADER = 18;
+const MAGIC = [75, 82, 80, 49]; // KRP1
+const alphabet = 256;
+const crcTable = Uint32Array.from({ length: alphabet }, (_, value) => {
+  for (let i = 0; i < 8; i++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value;
+});
+
+function crc32(bytes) {
+  let value = 0xffffffff;
+  for (const byte of bytes) value = (value >>> 8) ^ crcTable[(value ^ byte) & 0xff];
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+function countsOf(bytes) {
+  const counts = new Uint32Array(alphabet);
+  for (const byte of bytes) counts[byte]++;
+  return counts;
+}
+
+function huffmanLengths(counts) {
+  const queue = [];
+  for (const [symbol, weight] of counts.entries()) {
+    if (weight) queue.push({ weight, min: symbol, symbol });
+  }
+  while (queue.length > 1) {
+    queue.sort((a, b) => a.weight - b.weight || a.min - b.min);
+    const [left, right] = queue.splice(0, 2);
+    queue.push({ weight: left.weight + right.weight, min: Math.min(left.min, right.min), left, right });
+  }
+
+  const lengths = [];
+  function walk(node, depth) {
+    if (node.symbol !== undefined) lengths.push({ symbol: node.symbol, length: Math.max(1, depth) });
+    else {
+      walk(node.left, depth + 1);
+      walk(node.right, depth + 1);
+    }
+  }
+  walk(queue[0], 0);
+  return lengths;
+}
+
+function canonicalCodes(lengths) {
+  const ordered = [...lengths].sort((a, b) => a.length - b.length || a.symbol - b.symbol);
+  if (ordered.length === 1 && ordered[0].length !== 1) throw new Error('Panjang kode satu simbol harus satu bit.');
+  if (ordered.some(entry => entry.length < 1 || entry.length >= alphabet)) {
+    throw new Error('Panjang kode tidak valid.');
+  }
+
+  let next = 0n;
+  let lastLength = 0;
+  for (const entry of ordered) {
+    next <<= BigInt(entry.length - lastLength);
+    if (next >= 1n << BigInt(entry.length)) throw new Error('Tabel kode bertabrakan.');
+    entry.code = next.toString(2).padStart(entry.length, '0');
+    next++;
+    lastLength = entry.length;
+  }
+  if (ordered.length > 1 && next !== 1n << BigInt(lastLength)) throw new Error('Tabel kode tidak lengkap.');
+  return ordered;
+}
+
+function details(bytes, archive, entries, payloadBits, checksum) {
+  const counts = countsOf(bytes);
+  return {
+    archive, bytes, payloadBits, checksum,
+    headerBytes: FIXED_HEADER + 2 * entries.length,
+    symbols: entries.map(entry => ({ ...entry, count: counts[entry.symbol] }))
+      .sort((a, b) => b.count - a.count || a.symbol - b.symbol),
+  };
+}
+
+function encode(bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_INPUT) {
+    throw new Error('Masukan harus berisi 1–262.144 byte.');
+  }
+
+  const counts = countsOf(bytes);
+  const entries = canonicalCodes(huffmanLengths(counts));
+  const codes = [];
+  let payloadBits = 0;
+  for (const { symbol, code, length } of entries) {
+    codes[symbol] = code;
+    payloadBits += counts[symbol] * length;
+  }
+  const start = FIXED_HEADER + entries.length * 2;
+  const archive = new Uint8Array(start + Math.ceil(payloadBits / 8));
+  archive.set(MAGIC);
+  const header = new DataView(archive.buffer);
+  header.setUint32(4, bytes.length);
+  header.setUint32(8, payloadBits);
+  const checksum = crc32(bytes);
+  header.setUint32(12, checksum);
+  header.setUint16(16, entries.length);
+  for (const [i, entry] of [...entries].sort((a, b) => a.symbol - b.symbol).entries()) {
+    archive[FIXED_HEADER + 2 * i] = entry.symbol;
+    archive[FIXED_HEADER + 2 * i + 1] = entry.length;
+  }
+
+  let cursor = 0;
+  for (const symbol of bytes) {
+    for (const bit of codes[symbol]) {
+      if (bit === '1') archive[start + (cursor >>> 3)] |= 128 >>> (cursor & 7);
+      cursor++;
+    }
+  }
+  return details(bytes, archive, entries, payloadBits, checksum);
+}
+
+function decodeTree(entries) {
+  const root = [];
+  for (const { symbol, code } of entries) {
+    let node = root;
+    for (let i = 0; i < code.length; i++) {
+      const bit = Number(code[i]);
+      if (i === code.length - 1) node[bit] = symbol;
+      else {
+        node[bit] ??= [];
+        node = node[bit];
+      }
+    }
+  }
+  return root;
+}
+
+function decode(archive) {
+  if (!(archive instanceof Uint8Array) || archive.length < FIXED_HEADER || archive.length > MAX_ARCHIVE ||
+      MAGIC.some((byte, index) => archive[index] !== byte)) throw new Error('Format atau ukuran arsip KRP1 tidak valid.');
+  const header = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+  const rawLength = header.getUint32(4);
+  const payloadBits = header.getUint32(8);
+  const checksum = header.getUint32(12);
+  const count = header.getUint16(16);
+  if (!rawLength || rawLength > MAX_INPUT || !count || count > alphabet || count > rawLength ||
+      payloadBits < rawLength || payloadBits > rawLength * 8) {
+    throw new Error('Ukuran asli, jumlah simbol, atau jumlah bit tidak valid.');
+  }
+  const start = FIXED_HEADER + 2 * count;
+  if (archive.length !== start + Math.ceil(payloadBits / 8)) throw new Error('Panjang arsip tidak cocok dengan header.');
+  const unused = (8 - payloadBits % 8) % 8;
+  if (archive.at(-1) & ((1 << unused) - 1)) throw new Error('Padding bit harus nol.');
+
+  const lengths = [];
+  let previous = -1;
+  for (let i = 0; i < count; i++) {
+    const k = FIXED_HEADER + i * 2;
+    const symbol = archive[k];
+    if (symbol <= previous) throw new Error('Tabel simbol harus unik dan berurutan.');
+    previous = symbol;
+    lengths.push({ symbol, length: archive[k + 1] });
+  }
+  const entries = canonicalCodes(lengths);
+  const root = decodeTree(entries);
+  const bytes = new Uint8Array(rawLength);
+  let node = root;
+  let written = 0;
+  for (let offset = 0; offset < payloadBits; offset++) {
+    const bit = (archive[start + (offset >>> 3)] >>> (7 - (offset & 7))) & 1;
+    node = node[bit];
+    if (node === undefined) throw new Error('Jalur kode bit tidak dikenal.');
+    if (typeof node === 'number') {
+      if (written === rawLength) throw new Error('Jumlah byte hasil melebihi header.');
+      bytes[written++] = node;
+      node = root;
+    }
+  }
+  if (node !== root || written !== rawLength) throw new Error('Payload berhenti di tengah kode atau hasil kurang lengkap.');
+  if (crc32(bytes) !== checksum) throw new Error('CRC32 tidak cocok. Arsip rusak.');
+  return details(bytes, archive, entries, payloadBits, checksum);
+}
+
+
+const byId = id => document.getElementById(id);
+const source = byId('source');
+const file = byId('archive');
+const fmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const exampleText = Array.from({ length: 13 }, (_, index) =>
+  'Pertemuan ' + (index + 1) + ': data praktikum direkap. Data masuk, data dibaca, data disimpan.\n').join('');
+let current = null;
+let busy = false;
+let stale = false;
+let size = 0;
+
+function sizeText(bytes) { return fmt.format(bytes) + ' byte'; }
+
+function message(text, kind = 'neutral') {
+  byId('notice').textContent = text;
+  byId('notice').dataset.kind = kind;
+}
+
+function updateSize() {
+  size = source.value.length > MAX_INPUT ? MAX_INPUT + 1 : encoder.encode(source.value).length;
+  byId('input-size').textContent = size > MAX_INPUT ? 'Melebihi batas' : sizeText(size);
+}
+
+function controls() {
+  source.readOnly = busy;
+  for (const id of ['example', 'archive', 'order']) byId(id).disabled = busy;
+  byId('archive-label').dataset.busy = busy ? 'yes' : 'no';
+  byId('compress').disabled = busy || !size;
+  for (const id of ['save-archive', 'save-text']) byId(id).disabled = busy || !current || stale;
+}
+
+function byteLabel(n) {
+  const hex = n.toString(16).padStart(2, '0').toUpperCase();
+  if (n === 32) return '0x' + hex + ' spasi';
+  if (n === 10) return '0x' + hex + ' LF';
+  if (n === 13) return '0x' + hex + ' CR';
+  if (n === 9) return '0x' + hex + ' tab';
+  return '0x' + hex + (n > 32 && n < 127 ? ' ' + String.fromCharCode(n) : '');
+}
+
+function showRows() {
+  if (!current) return;
+  const entries = [...current.symbols];
+  if (byId('order').value === 'length') entries.sort((a, b) => a.length - b.length || a.symbol - b.symbol);
+  const rows = entries.map(symbol => {
+    const row = document.createElement('tr');
+    for (const value of [byteLabel(symbol.symbol), fmt.format(symbol.count), symbol.code, symbol.length]) {
+      const cell = document.createElement('td');
+      const content = document.createElement('code');
+      content.textContent = value;
+      cell.append(content);
+      row.append(cell);
+    }
+    return row;
+  });
+  byId('symbols').replaceChildren(...rows);
+}
+
+function display(isRestored = false) {
+  const original = current.bytes.length;
+  const archive = current.archive.length;
+  const max = Math.max(original, archive);
+  const payload = archive - current.headerBytes;
+  const difference = original - archive;
+  byId('empty').hidden = true;
+  byId('result').hidden = false;
+  byId('result-state').textContent = isRestored ? 'Dipulihkan' : current.symbols.length + ' simbol';
+  byId('original-size').textContent = sizeText(original);
+  byId('archive-size').textContent = sizeText(archive);
+  byId('original-bar').value = 100 * original / max;
+  byId('stack').style.width = 100 * archive / max + '%';
+  byId('metadata-band').style.width = 100 * current.headerBytes / archive + '%';
+  byId('payload-band').style.width = 100 * payload / archive + '%';
+  byId('meta-size').textContent = 'Metadata ' + sizeText(current.headerBytes);
+  byId('payload-size').textContent = 'Payload ' + sizeText(payload) + ' (' + fmt.format(current.payloadBits) + ' bit)';
+  byId('delta').textContent = difference === 0 ? 'Ukuran sama setelah metadata dihitung.'
+    : (difference > 0 ? 'Hemat ' : 'Bertambah ') + sizeText(Math.abs(difference)) +
+      ' (' + fmt.format(100 * Math.abs(difference) / original) + '%).';
+  showRows();
+}
+
+async function work(status, callback) {
+  if (busy) return;
+  busy = true;
+  message(status);
+  controls();
+  try {
+    await new Promise(resolve => setTimeout(resolve, 80));
+    await callback();
+  } catch (error) {
+    message(error.message || 'Pekerjaan tidak dapat diselesaikan.', 'error');
+  } finally {
+    busy = false;
+    controls();
+  }
+}
+
+function compress() {
+  return work('Menghitung kode dan menyusun payload…', () => {
+    if (size > MAX_INPUT) throw new Error('Teks melebihi batas 256 KiB.');
+    if (!source.value.isWellFormed()) throw new Error('Teks mengandung Unicode yang tidak lengkap.');
+    const next = encode(encoder.encode(source.value));
+    current = next;
+    stale = false;
+    display();
+    message('Arsip siap diunduh. Buka kembali berkas .krp untuk menguji pemulihan.', 'ok');
+  });
+}
+
+source.addEventListener('input', () => {
+  updateSize();
+  if (current) {
+    stale = true;
+    byId('result').hidden = true;
+    byId('empty').hidden = false;
+    byId('result-state').textContent = 'Teks berubah';
+  }
+  message(size > MAX_INPUT ? 'Teks melebihi batas 256 KiB.' : 'Pilih Kompresi teks untuk memperbarui hasil.',
+    size > MAX_INPUT ? 'error' : 'neutral');
+  controls();
+});
+byId('example').addEventListener('click', () => {
+  source.value = exampleText;
+  source.dispatchEvent(new Event('input'));
+  compress();
+});
+byId('compress').addEventListener('click', compress);
+byId('order').addEventListener('change', showRows);
+file.addEventListener('change', async () => {
+  const selected = file.files[0];
+  if (!selected) return;
+  await work('Membaca arsip dan memeriksa checksum…', async () => {
+    if (selected.size > MAX_ARCHIVE) throw new Error('Arsip melebihi batas ukuran KRP1.');
+    const next = decode(new Uint8Array(await selected.arrayBuffer()));
+    let text;
+    try { text = decoder.decode(next.bytes); }
+    catch { throw new Error('Isi arsip bukan teks UTF-8 yang valid.'); }
+    source.value = text;
+    updateSize();
+    current = next;
+    stale = false;
+    display(true);
+    message('Pemulihan selesai. CRC32 cocok. Unduhan .txt mempertahankan byte asli.', 'ok');
+  });
+  file.value = '';
+});
+
+function download(bytes, name, type) {
+  if (!current || stale || busy) return;
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const link = document.createElement('a');
+  link.download = name;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+byId('save-archive').addEventListener('click', () => download(current.archive, 'koderapat.krp', 'application/octet-stream'));
+byId('save-text').addEventListener('click', () => download(current.bytes, 'koderapat.txt', 'text/plain;charset=utf-8'));
+controls();
+</script>
+</body>
+</html>
